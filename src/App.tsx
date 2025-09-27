@@ -1,81 +1,87 @@
-import React, { useState } from 'react';
-import { Navbar } from './components/Navbar';
-import { HeroSection } from './components/HeroSection';
-import { CurriculumTab } from './components/CurriculumTab';
-import { QuizzesTab } from './components/QuizzesTab';
-import { StoriesTab } from './components/StoriesTab';
-import { ProverbsTab } from './components/ProverbsTab';
-import { LessonModal } from './components/LessonModal';
-import { StoryModal } from './components/StoryModal';
-import { ActivityModal } from './components/ActivityModal';
-import { UserProvider } from './context/UserContext';
-import './styles/EcoLearn.css';
+import React, { useEffect } from 'react';
+import { useGame } from './hooks/useGame';
+import { StartScreen } from './components/StartScreen';
+import { GameHUD } from './components/GameHUD';
+import { GameScene } from './components/GameScene';
+import { ChallengePanel } from './components/ChallengePanel';
+import { ProgressBar } from './components/ProgressBar';
+import { Achievement } from './components/Achievement';
+import { RippleEffect } from './components/RippleEffect';
 
 function App() {
-  const [activeTab, setActiveTab] = useState('curriculum');
-  const [lessonModal, setLessonModal] = useState({ isOpen: false, lessonType: '' });
-  const [storyModal, setStoryModal] = useState({ isOpen: false, storyId: '' });
-  const [activityModal, setActivityModal] = useState({ isOpen: false, activityId: '' });
+  const {
+    gameState,
+    achievements,
+    maxEcoScore,
+    startGame,
+    makeChoice,
+    collectObject,
+    resetGame,
+    getCurrentChallenge,
+    getProgress,
+    getFinalMessage
+  } = useGame();
 
-  const handleOpenLesson = (lessonType: string) => {
-    setLessonModal({ isOpen: true, lessonType });
-  };
-
-  const handleOpenStory = (storyId: string) => {
-    setStoryModal({ isOpen: true, storyId });
-  };
-
-  const handleOpenActivity = (activityId: string) => {
-    setActivityModal({ isOpen: true, activityId });
-  };
-
-  const renderTabContent = () => {
-    switch (activeTab) {
-      case 'curriculum':
-        return <CurriculumTab onOpenLesson={handleOpenLesson} />;
-      case 'quizzes':
-        return <QuizzesTab />;
-      case 'stories':
-        return <StoriesTab onOpenStory={handleOpenStory} onOpenActivity={handleOpenActivity} />;
-      case 'proverbs':
-        return <ProverbsTab />;
-      default:
-        return <CurriculumTab onOpenLesson={handleOpenLesson} />;
+  // Handle game over state
+  useEffect(() => {
+    if (gameState.gameOver) {
+      const message = getFinalMessage();
+      setTimeout(() => {
+        alert(message);
+        resetGame();
+      }, 1000);
     }
-  };
+  }, [gameState.gameOver, getFinalMessage, resetGame]);
+
+  // Update document title
+  useEffect(() => {
+    document.title = 'EcoQuest: Save the Planet Adventure';
+  }, []);
 
   return (
-    <UserProvider>
-      <div className="min-h-screen bg-gradient-to-br from-green-50 to-blue-50">
-        <HeroSection />
-        
-        <div className="container mx-auto px-4">
-          <Navbar activeTab={activeTab} onTabChange={setActiveTab} />
-          
-          <div className="tab-content">
-            {renderTabContent()}
-          </div>
-        </div>
+    <RippleEffect>
+      <div className="relative w-screen h-screen overflow-hidden">
+        {/* Start Screen */}
+        {!gameState.gameStarted && (
+          <StartScreen onStartGame={startGame} />
+        )}
 
-        <LessonModal
-          isOpen={lessonModal.isOpen}
-          lessonType={lessonModal.lessonType}
-          onClose={() => setLessonModal({ isOpen: false, lessonType: '' })}
-        />
+        {/* Game Content */}
+        {gameState.gameStarted && (
+          <>
+            {/* HUD */}
+            <GameHUD
+              planetHealth={gameState.planetHealth}
+              ecoScore={gameState.ecoScore}
+              maxEcoScore={maxEcoScore}
+              level={gameState.level}
+            />
 
-        <StoryModal
-          isOpen={storyModal.isOpen}
-          storyId={storyModal.storyId}
-          onClose={() => setStoryModal({ isOpen: false, storyId: '' })}
-        />
+            {/* Game Scene */}
+            <GameScene
+              scene={gameState.currentScene}
+              onCollectObject={collectObject}
+            />
 
-        <ActivityModal
-          isOpen={activityModal.isOpen}
-          activityId={activityModal.activityId}
-          onClose={() => setActivityModal({ isOpen: false, activityId: '' })}
-        />
+            {/* Progress Bar */}
+            <ProgressBar progress={getProgress()} />
+
+            {/* Challenge Panel */}
+            {gameState.showChallenge && getCurrentChallenge() && (
+              <ChallengePanel
+                challenge={getCurrentChallenge()}
+                onMakeChoice={makeChoice}
+              />
+            )}
+          </>
+        )}
+
+        {/* Achievements */}
+        {achievements.map(achievement => (
+          <Achievement key={achievement.id} achievement={achievement} />
+        ))}
       </div>
-    </UserProvider>
+    </RippleEffect>
   );
 }
 
